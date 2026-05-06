@@ -2,171 +2,111 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gerador de SVG Dinâmico</title>
+    <title>Painel SVG Dinâmico</title>
     <style>
         body {
-            font-family: Arial, sans-serif;
+            margin: 0;
             display: flex;
             justify-content: center;
             align-items: center;
-            height: 100vh;
-            margin: 0;
-            background-color: #f4f4f4;
+            min-height: 100vh;
+            background-color: #000; /* Fundo preto para destacar o painel */
+            overflow: hidden;
         }
-        #svg-container {
-            background: white;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        #canvas {
+            display: flex;
+            justify-content: center;
+            align-items: center;
         }
-        /* Efeito de desfoque (blur) opcional via CSS no contêiner */
-        .bkg-blur {
-            filter: blur(3px);
-        }
+        .blur-el { filter: blur(4px); opacity: 0.7; }
     </style>
 </head>
 <body>
 
-    <div id="svg-container"></div>
+    <div id="canvas"></div>
 
     <script>
-        // Configurações padrão
-        const config = {
-            lines: [],
-            colTitle: 'CONEX',
-            bkg: '',
-            ativos: [],
-            textColor: '#0B1C48' // azul escuro por padrão
-        };
-
-        // Função para interpretar a URL (Hash)
-        function parseURL() {
+        function render() {
             const hash = decodeURIComponent(window.location.hash.substring(1));
-            if (!hash) {
-                // Mockup inicial caso não haja parâmetros na URL
-                config.lines = ['VPN 1', 'VPN 2'];
-                config.ativos = ['1', '2'];
-                return;
-            }
-
-            const parts = hash.split('#');
-            parts.forEach(part => {
-                if (!part) return;
-                
-                // Remove o último hífen se houver para limpar a string
-                let cleanPart = part;
-                if (cleanPart.endsWith('-')) {
-                    cleanPart = cleanPart.slice(0, -1);
-                }
-
-                // Separa a chave do valor
-                const splitIndex = cleanPart.indexOf('-');
-                if (splitIndex === -1) return;
-
-                const key = cleanPart.substring(0, splitIndex);
-                const val = cleanPart.substring(splitIndex + 1);
-
-                if (key === 'lin') {
-                    config.lines.push(val);
-                } else if (key === 'col') {
-                    config.colTitle = val;
-                } else if (key === 'bkg') {
-                    config.bkg = val;
-                } else if (key === 'ativo') {
-                    config.ativos = val.split('-');
-                } else if (key === 'cortextol') {
-                    config.textColor = val === 'azul' ? '#0B1C48' : val;
-                }
-            });
-
-            // Fallbacks se nada for definido
-            if (config.lines.length === 0) config.lines = ['VPN 1'];
-            if (config.ativos.length === 0) config.ativos = ['1'];
-        }
-
-        let currentActiveIndex = 0;
-
-        // Função para desenhar o SVG
-        function renderSVG() {
-            const container = document.getElementById('svg-container');
+            const params = hash.split('#').filter(p => p !== "");
             
-            // Aplica filtro de background se solicitado
-            if (config.bkg === 'blur') {
-                container.classList.add('bkg-blur');
-            } else {
-                container.classList.remove('bkg-blur');
-            }
+            let config = {
+                cortexto: '#448aff',
+                linhas: [],
+                colunas: [],
+                bkg: false,
+                ativos: [1]
+            };
 
-            // Descobrindo qual linha está ativa no momento (animação)
-            const activeLineNumber = parseInt(config.ativos[currentActiveIndex]) - 1;
+            // Processamento da URL Adaptado
+            params.forEach(p => {
+                const [chave, valor] = p.split('-');
+                if (!valor) return;
 
-            // Dimensões dinâmicas baseadas na quantidade de linhas
-            const svgWidth = 500;
-            const rowHeight = 70;
-            const startY = 80;
-            const svgHeight = Math.max(300, startY + (config.lines.length * rowHeight) + 20);
-
-            let svgContent = `
-                <svg width="${svgWidth}" height="${svgHeight}" viewBox="0 0 ${svgWidth} ${svgHeight}" xmlns="http://www.w3.org/2000/svg">
-                    <defs>
-                        <style>
-                            .title { font-family: sans-serif; font-weight: bold; font-size: 18px; fill: ${config.textColor}; }
-                            .gray-bar { fill: #8b9298; rx: 15; ry: 15; }
-                            .dark-box { fill: #1f2c3f; rx: 10; ry: 10; transition: fill 0.3s ease; }
-                            .dark-box.active { fill: #0056b3; stroke: #00a8ff; stroke-width: 3px; }
-                            .box-text { font-family: sans-serif; font-weight: bold; font-size: 16px; fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
-                        </style>
-                    </defs>
-
-                    <text x="160" y="45" class="title" text-anchor="middle">ATIVO</text>
-            `;
-
-            // Renderizando as Linhas
-            config.lines.forEach((lineText, index) => {
-                const yPos = startY + (index * rowHeight);
-                const isActive = (index === activeLineNumber);
-                const boxClass = isActive ? 'dark-box active' : 'dark-box';
-
-                svgContent += `
-                    <rect x="20" y="${yPos}" width="280" height="50" class="gray-bar" />
-                    <rect x="80" y="${yPos - 5}" width="80" height="60" class="${boxClass}" />
-                    <text x="120" y="${yPos + 25}" class="box-text">${lineText.toUpperCase()}</text>
-                `;
+                if (chave === 'cortextol') config.cortexto = (valor === 'azul') ? '#448aff' : valor;
+                if (chave === 'lin') config.linhas.push(valor);
+                if (chave === 'col') config.colunas.push(valor);
+                if (chave === 'bkg' && valor === 'blur') config.bkg = true;
+                if (chave === 'ativo') config.ativos = valor.split('-').map(Number);
             });
 
-            // Renderizando a Coluna Direita (CONEX)
-            const colHeight = (config.lines.length * rowHeight) + 10;
-            svgContent += `
-                    <rect x="330" y="60" width="80" height="${colHeight}" class="gray-bar" />
-                    <rect x="330" y="30" width="80" height="40" class="dark-box" style="rx:10; ry:10" />
-                    <text x="370" y="50" class="box-text" style="font-size:14px;">${config.colTitle.toUpperCase()}</text>
-                </svg>
-            `;
+            // Fallbacks caso a URL esteja vazia
+            if (config.linhas.length === 0) config.linhas = ['VPN'];
+            if (config.colunas.length === 0) config.colunas = ['STATUS'];
 
-            container.innerHTML = svgContent;
+            let currentAtivoIdx = 0;
+
+            function draw() {
+                const activeNum = config.ativos[currentAtivoIdx] - 1;
+                const blurClass = config.bkg ? 'class="blur-el"' : '';
+                
+                // Cálculo de dimensões dinâmicas
+                const svgWidth = 350 + (config.colunas.length * 90);
+                const svgHeight = (config.linhas.length * 80) + 120;
+
+                let svg = `<svg width="${svgWidth}" height="${svgHeight}" viewBox="0 0 ${svgWidth} ${svgHeight}" xmlns="http://www.w3.org/2000/svg">
+                    <text x="150" y="45" font-family="Arial" font-size="24" font-weight="bold" fill="${config.cortexto}" text-anchor="middle">ATIVO</text>`;
+
+                // Gerar Linhas Dinamicamente
+                config.linhas.forEach((text, i) => {
+                    const y = 90 + (i * 80);
+                    const isActive = (i === activeNum);
+                    svg += `
+                        <rect x="20" y="${y}" width="280" height="60" rx="15" fill="#444" ${blurClass} />
+                        <rect x="90" y="${y - 5}" width="100" height="70" rx="12" fill="${isActive ? '#004ecb' : '#1a1a1a'}" stroke="${isActive ? '#448aff' : '#333'}" stroke-width="${isActive ? 3 : 1}"/>
+                        <text x="140" y="${y + 35}" font-family="Arial" font-weight="bold" font-size="16" fill="white" text-anchor="middle">${text.toUpperCase()}</text>
+                    `;
+                });
+
+                // Gerar Colunas Dinamicamente
+                config.colunas.forEach((colText, i) => {
+                    const x = 320 + (i * 90);
+                    svg += `
+                        <rect x="${x}" y="90" width="80" height="${config.linhas.length * 80 - 20}" rx="15" fill="#444" ${blurClass} />
+                        <rect x="${x}" y="40" width="80" height="40" rx="10" fill="#111" />
+                        <text x="${x + 40}" y="65" font-family="Arial" font-size="12" font-weight="bold" fill="white" text-anchor="middle">${colText.toUpperCase()}</text>
+                    `;
+                });
+
+                svg += `</svg>`;
+                document.getElementById('canvas').innerHTML = svg;
+
+                // Alternar index para a próxima animação
+                if (config.ativos.length > 1) {
+                    currentAtivoIdx = (currentAtivoIdx + 1) % config.ativos.length;
+                }
+            }
+
+            // Inicia o loop de animação se houver mais de um ativo
+            draw();
+            if (config.ativos.length > 1) {
+                setInterval(draw, 1000);
+            }
         }
 
-        // Inicializa
-        parseURL();
-        renderSVG();
-
-        // Lógica de alternância do estado ATIVO
-        if (config.ativos.length > 1) {
-            setInterval(() => {
-                currentActiveIndex = (currentActiveIndex + 1) % config.ativos.length;
-                renderSVG();
-            }, 1500); // Alterna a cada 1.5 segundos
-        }
-
-        // Permite atualização em tempo real se a URL mudar sem recarregar
-        window.addEventListener('hashchange', () => {
-            config.lines = []; // Reseta
-            config.ativos = [];
-            currentActiveIndex = 0;
-            parseURL();
-            renderSVG();
-        });
+        // Executar ao carregar e quando a URL mudar
+        window.addEventListener('hashchange', () => location.reload());
+        window.onload = render;
     </script>
 </body>
 </html>
